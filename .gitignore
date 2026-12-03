@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+.verify-gate/receipts/
+VERIFICATION_RECEIPT.md
+.DS_Store

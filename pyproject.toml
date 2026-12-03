@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "verify-gate"
+version = "0.1.0"
+description = "Hard-evidence verification CLI & Agent Skill kit to prevent cognitive surrender, intent debt, and the green-check fallacy in AI coding workflows."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Jiawei Xu", email = "joran1101@163.com" },
+]
+keywords = ["ai-coding", "claude-code", "codex", "cursor", "agent-skills", "verification", "code-review"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Homepage = "https://github.com/Joran1101/verify-gate"
+Repository = "https://github.com/Joran1101/verify-gate"
+Website = "https://mybanli.fun"
+
+[project.scripts]
+verify-gate = "verify_gate.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+verify_gate = ["templates/*.md"]
