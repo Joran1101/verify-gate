@@ -36,18 +36,31 @@ def cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def _is_enforce_mode(args: argparse.Namespace) -> bool:
+    return bool(getattr(args, "strict", False)) or getattr(args, "mode", "observe") == "enforce"
+
+
 def cmd_audit(args: argparse.Namespace) -> int:
     repo_dir = Path(args.dir).resolve()
     preflight_globs = parse_non_goal_globs(repo_dir / ".verify-gate" / "preflight.md")
     merged_non_goals = list(dict.fromkeys([*preflight_globs, *(args.non_goal or [])]))
     diff_text = get_git_diff(repo_dir, base_ref=args.base, staged=args.staged)
-    report = audit_diff_text(diff_text, non_goal_patterns=merged_non_goals)
+    report = audit_diff_text(
+        diff_text,
+        non_goal_patterns=merged_non_goals,
+        allow_verifier_edits=bool(args.allow_verifier_edits),
+    )
+    enforce = _is_enforce_mode(args)
+    mode_label = "enforce" if enforce else "observe"
 
     if args.json:
-        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        payload = report.to_dict()
+        payload["mode"] = mode_label
+        payload["would_block"] = report.high_count > 0
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
         print(
-            f"verify-gate audit | files={len(report.files_changed)} "
+            f"verify-gate audit ({mode_label}) | files={len(report.files_changed)} "
             f"(+{report.insertions}/-{report.deletions}) | "
             f"high={report.high_count} medium={report.medium_count}"
         )
@@ -57,8 +70,10 @@ def cmd_audit(args: argparse.Namespace) -> int:
             for f in report.findings:
                 print(f"  [{f.severity.upper()}] {f.rule_id} ({f.file_path}): {f.message}")
                 print(f"      -> {f.line_preview}")
+            if not enforce and report.high_count > 0:
+                print("OBSERVE: Would block in enforce mode (--mode enforce / --strict).")
 
-    if args.strict and report.high_count > 0:
+    if enforce and report.high_count > 0:
         return 2
     return 0
 
@@ -86,7 +101,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     if failed:
         return 1
-    if args.strict and report.high_count > 0:
+    if _is_enforce_mode(args) and report.high_count > 0:
         return 2
     return 0
 
@@ -123,7 +138,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--staged", action="store_true", help="Audit staged changes only")
     p_audit.add_argument("--non-goal", action="append", default=[], help="Forbidden path/glob pattern (repeatable)")
     p_audit.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
-    p_audit.add_argument("--strict", action="store_true", help="Exit with code 2 when high-severity findings exist")
+    p_audit.add_argument(
+        "--mode",
+        choices=("observe", "enforce"),
+        default="observe",
+        help="Graduated gate mode: observe logs would-block findings; enforce exits 2 on high-severity findings",
+    )
+    p_audit.add_argument(
+        "--allow-verifier-edits",
+        action="store_true",
+        help="Explicitly allow edits to verifier governance files (REVIEW.md, preflight.md, skills)",
+    )
+    p_audit.add_argument("--strict", action="store_true", help="Alias for --mode enforce (exit 2 on high findings)")
     p_audit.set_defaults(func=cmd_audit)
 
     p_run = sub.add_parser("run", help="Run verification commands and emit tamper-evident VERIFICATION_RECEIPT.md.")
@@ -133,7 +159,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--base", default=None, help="Compare diff against a git base ref")
     p_run.add_argument("--staged", action="store_true", help="Audit staged diff only")
     p_run.add_argument("--non-goal", action="append", default=[], help="Forbidden path/glob pattern (repeatable)")
-    p_run.add_argument("--strict", action="store_true", help="Fail with code 2 when high-severity audit findings exist")
+    p_run.add_argument(
+        "--mode",
+        choices=("observe", "enforce"),
+        default="observe",
+        help="Graduated gate mode for diff audit (default: observe)",
+    )
+    p_run.add_argument("--strict", action="store_true", help="Alias for --mode enforce (exit 2 on high findings)")
     p_run.set_defaults(func=cmd_run)
 
     p_skill = sub.add_parser("install-skill", help="Install the bundled AI Coding Critical Thinking SKILL.md.")

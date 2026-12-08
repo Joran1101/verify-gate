@@ -32,11 +32,12 @@ pip install -e .
 # 1. 开工前生成 Pre-Flight 契约
 verify-gate init
 
-# 2. 审计当前 git diff 的隐式妥协与绿灯陷阱
-verify-gate audit --strict
+# 2. 审计当前 git diff（支持 observe 灰度观察 → enforce 强拦截）
+verify-gate audit --mode observe
+verify-gate audit --mode enforce
 
 # 3. 执行真实命令并生成 VERIFICATION_RECEIPT.md 硬证据回执
-verify-gate run --cmd "python -m unittest discover -s tests -v" --strict
+verify-gate run --cmd "python -m unittest discover -s tests -v" --mode enforce
 
 # 4. 一键安装批判性思考 Agent Skill
 verify-gate install-skill --target claude
@@ -44,6 +45,20 @@ verify-gate install-skill --target codex
 verify-gate install-skill --target cursor
 verify-gate install-skill --target antigravity
 ```
+
+---
+
+## 内置 Diff 审计规则（v0.2）
+
+- **`assertion-weakened`（HIGH）**：修改测试文件导致断言净减少
+- **`test-skip-added`（HIGH）**：测试中新增 `skip / xfail`
+- **`silent-error-swallow`（HIGH）**：新增静默 `except: pass` / 空 `catch {}`
+- **`non-goal-drift`（HIGH）**：越界改动 `Non-Goals` 禁止目录
+- **`verifier-tampered`（HIGH）**：在同一 Diff 中悄悄修改验收契约/评审规则（`REVIEW.md`、`.verify-gate/preflight.md`、`.claude/skills/*` 等），防止 Agent“自己搬球门柱”（显式变更需加 `--allow-verifier-edits`）
+- **`flaky-sleep-added`（MEDIUM）**：测试文件中新增 `time.sleep / asyncio.sleep / setTimeout` 掩盖不稳定测试
+- **`static-check-suppressed`（MEDIUM）**：新增 `# type: ignore / # noqa / @ts-ignore / eslint-disable`
+
+内置 `SKILL.md` 同时集成了 **E2E / 属性测试 / 差分测试三层高杠杆验证体系**、**失败最多自修 3 轮即升级人工**、**Commit 绑定回执** 与 **漏网之鱼沉淀规则并定期裁剪** 的科学方法论。
 
 ---
 

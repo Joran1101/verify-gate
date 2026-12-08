@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verify-gate"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hard-evidence verification CLI & Agent Skill kit to prevent cognitive surrender, intent debt, and the green-check fallacy in AI coding workflows."
 readme = "README.md"
 license = { text = "MIT" }

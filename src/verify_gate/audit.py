@@ -93,6 +93,31 @@ _SUPPRESSION_PATTERNS = (
     re.compile(r"(//|/\*)\s*eslint-disable\b"),
 )
 
+_FLAKY_SLEEP_PATTERNS = (
+    re.compile(r"^\s*(await\s+)?(time\.sleep|asyncio\.sleep)\s*\("),
+    re.compile(r"^\s*(await\s+)?setTimeout\s*\("),
+)
+
+_VERIFIER_GOVERNANCE_PATTERNS = (
+    "REVIEW.md",
+    ".verify-gate/preflight.md",
+    ".claude/skills/*",
+    ".codex/skills/*",
+    ".gemini/skills/*",
+    ".cursor/rules/*",
+)
+
+
+def is_verifier_governance_file(path: str) -> bool:
+    normalized = path.replace("\\", "/")
+    for pat in _VERIFIER_GOVERNANCE_PATTERNS:
+        if pat.endswith("/*"):
+            if normalized.startswith(pat[:-1]):
+                return True
+        elif normalized == pat or normalized.endswith("/" + pat):
+            return True
+    return False
+
 
 def is_code_file(path: str) -> bool:
     return Path(path).suffix.lower() in _CODE_EXTENSIONS
@@ -159,6 +184,8 @@ def get_git_diff(repo_dir: Path, base_ref: str | None = None, staged: bool = Fal
 def audit_diff_text(
     diff_text: str,
     non_goal_patterns: Iterable[str] = (),
+    *,
+    allow_verifier_edits: bool = False,
 ) -> AuditReport:
     """Analyze a unified git diff and surface high/medium verification risk signals."""
     files_changed: list[str] = []
@@ -180,6 +207,16 @@ def audit_diff_text(
             current_file = line[6:].strip()
             if current_file not in files_changed:
                 files_changed.append(current_file)
+            if not allow_verifier_edits and is_verifier_governance_file(current_file):
+                findings.append(
+                    AuditFinding(
+                        severity="high",
+                        rule_id="verifier-tampered",
+                        file_path=current_file,
+                        line_preview=f"modified verifier governance file `{current_file}`",
+                        message="Modified verification rules/checklists inside the same diff — confirm goalposts were not moved.",
+                    )
+                )
             for pat in non_goals:
                 if fnmatch.fnmatch(current_file, pat) or current_file.startswith(pat.rstrip("*")):
                     findings.append(
@@ -209,6 +246,16 @@ def audit_diff_text(
                             file_path=current_file,
                             line_preview=content.strip()[:120],
                             message="Added a test skip/xfail directive — verify this is not hiding a regression.",
+                        )
+                    )
+                if any(p.search(content) for p in _FLAKY_SLEEP_PATTERNS):
+                    findings.append(
+                        AuditFinding(
+                            severity="medium",
+                            rule_id="flaky-sleep-added",
+                            file_path=current_file,
+                            line_preview=content.strip()[:120],
+                            message="Added sleep/setTimeout in a test — fix root cause instead of masking flakiness.",
                         )
                     )
             if is_code_file(current_file) and any(p.search(content) for p in _SILENT_SWALLOW_PATTERNS):

@@ -1,6 +1,7 @@
 # Pre-Flight Verification Contract
 
 > Fill this out **before** letting an AI coding agent edit code. Defining "verified" after the work is done invites rationalization.
+> Keep this contract immutable during the PR it governs (`verify-gate audit` flags in-PR edits to verifier files as `verifier-tampered`).
 
 ## 1. Initial Hypothesis (先立假设)
 - What is the real root cause or desired behavior?
@@ -12,10 +13,13 @@
 - `migrations/**`
 
 ## 3. Definition of Verified (白纸黑字的完工硬证据)
-- Exact test / build / lint commands that must pass:
+- **Cheap Local Checks First** (lint / typecheck / build / unit):
   - `pytest -q`
-- Real runtime / UI / trace evidence required (not just a green unit test):
-  - e.g. real API response, screenshot, or log output
+- **High-Leverage Verification Tier** (pick what fits: E2E / Property-Based / Differential):
+  - E2E / Real Execution: e.g. real API response, browser screenshot, simulator run, or trace
+  - Property / Differential (if applicable): e.g. invariant/idempotency check or old-vs-new output diff
+- **Escalation Rule**: Max **3 self-fix rounds** on failure; if still failing, stop and escalate raw logs to a human.
 
 ## 4. Risk Boundaries (禁止 Agent 自行拍板的红线)
 - Security / authz / billing / metric definitions require explicit human sign-off before any change.
+- Never mask flaky failures with `skip`, `sleep`, or silent retries.

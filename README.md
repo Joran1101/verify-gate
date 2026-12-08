@@ -40,12 +40,15 @@ verify-gate init
 
 Edit `.verify-gate/preflight.md` to declare your hypothesis, Non-Goal paths (e.g. `` `migrations/**` ``), and required proof.
 
-### 2. Audit your AI-generated diff
+### 2. Audit your AI-generated diff (Observe → Enforce)
 
 ```bash
-verify-gate audit --strict
-# Or inspect JSON in CI / pre-commit:
-verify-gate audit --base origin/main --json --strict
+# Start in observe mode to inspect would-block findings safely:
+verify-gate audit --mode observe
+
+# Switch to enforce mode (or --strict) in pre-commit / CI:
+verify-gate audit --mode enforce
+verify-gate audit --base origin/main --json --mode enforce
 ```
 
 ### 3. Run real checks and emit a Verification Receipt
@@ -80,6 +83,8 @@ verify-gate install-skill --target claude --global
 | `test-skip-added` | `HIGH` | Newly added `@pytest.mark.skip/xfail`, `it.skip`, `xit`, `t.Skip` |
 | `silent-error-swallow` | `HIGH` | Newly added bare `except: pass`, `except Exception: pass`, or empty `catch (...) {}` |
 | `non-goal-drift` | `HIGH` | Modifications touching paths explicitly forbidden under `Non-Goals` |
+| `verifier-tampered` | `HIGH` | In-PR edits to verification governance files (`REVIEW.md`, `.verify-gate/preflight.md`, `.claude/skills/*`, `.codex/skills/*`, `.gemini/skills/*`, `.cursor/rules/*`) — prevents moving the goalposts (opt out explicitly with `--allow-verifier-edits`) |
+| `flaky-sleep-added` | `MEDIUM` | Newly added `time.sleep`, `asyncio.sleep`, or `setTimeout` inside test files to mask flakiness |
 | `static-check-suppressed` | `MEDIUM` | Newly added `# type: ignore`, `# noqa`, `@ts-ignore`, `@ts-nocheck`, `eslint-disable` |
 
 ---
